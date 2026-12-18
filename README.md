@@ -44,9 +44,7 @@ The system computes cosine similarity between the image and text embeddings of c
 
 The matching score combines these similarity values using a category-specific weighting factor:
 
-\[
-S = \alpha S_{\text{image}} + (1-\alpha)S_{\text{text}}
-\]
+S = α × S_image + (1 − α) × S_text
 
 Additional boosts are applied when items share a category or have matching location information. The final score is capped at 1.0.
 
