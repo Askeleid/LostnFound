@@ -1,55 +1,199 @@
-# Lost & Found System (Intra-University)
+# LostnFound
 
-A Django web application for reporting and recovering lost and found items within a university, with an AI-powered matching pipeline.
+**An AI-assisted lost-and-found platform for university communities.**
 
----
-
-## Tech Stack
-
-- **Backend:** Django 5.2
-- **Database:** PostgreSQL 18
-- **Image Embeddings:** EfficientNet-B0 (PyTorch)
-- **Text Embeddings:** SentenceTransformer MiniLM-L6-v2
-- **Similarity:** NumPy cosine similarity
-
----
+LostnFound is a Django web application that helps university students report lost and found belongings, submit claims, and discover potentially matching items. It combines image and text embeddings to suggest relevant matches, while user feedback helps refine the ranking process.
 
 ## Features
 
-- Lost/Found item posting with image upload
-- Claim submission, approval, and rejection with email notifications
-- In-app notification system
-- AI match suggestions using image + text embeddings
-- Feedback-aware ranking — adjusts image/text weight per category based on accepted matches
-- Staff-only dataset export (CSV) for future model training
+- **Lost and found reports:** Create item listings with descriptions, categories, locations, dates, and images.
+- **Claim management:** Submit claims for found items. Item owners can approve or reject pending claims.
+- **Notifications:** Receive in-app notifications and email notifications for relevant claim events.
+- **AI-powered matching:** Discover potentially related lost and found items using image and text similarity.
+- **Feedback-aware ranking:** Incorporate accepted match feedback into category-specific image/text weighting.
+- **Dataset export:** Allow staff members to export reviewed match records as CSV data for future model development.
 
----
+## Technology Stack
 
-## AI Pipeline
-
-1. Item is posted → EfficientNet-B0 and MiniLM-L6-v2 generate image and text embeddings
-2. Matching runs → cosine similarity scored, category and location boosts applied
-3. User accepts or rejects suggestions → feedback stored per match
-4. `get_learned_alpha()` adjusts CV/NLP weighting per category from historical feedback
-5. Reviewed matches are score-frozen to preserve training data integrity
-6. Staff exports labeled dataset (CSV) for future fine-tuning
-
----
-
-## Models
-
-| Model | Purpose |
+| Area | Technologies |
 |---|---|
-| `Profile` | Extends User with phone number and trust score |
-| `Item` | Lost/Found postings with dual embeddings |
-| `Claim` | Claim lifecycle with atomic approval |
-| `ItemMatch` | Match pairs with scores, boosts, feedback, and training labels |
-| `Notification` | In-app event notifications |
+| Backend | Python, Django 5.2 |
+| Database | PostgreSQL |
+| Image processing | Pillow, PyTorch, torchvision |
+| Image embeddings | EfficientNet-B0 |
+| Text embeddings | Sentence Transformers, all-MiniLM-L6-v2 |
+| Similarity computation | NumPy |
+| Static files | WhiteNoise |
 
----
+## AI-Powered Matching
 
-## Planned
+LostnFound uses a multimodal matching pipeline to compare lost and found item reports.
 
-- Fine-tune ranking model on exported dataset
-- Trust score and moderation system
-- Semantic location matching
+### 1. Embedding generation
+
+Each item can be represented using two types of embeddings:
+
+- **Image embeddings:** EfficientNet-B0 extracts visual features from uploaded item images.
+- **Text embeddings:** all-MiniLM-L6-v2 encodes the item's title, description, and location into a semantic vector.
+
+Both models are loaded from local model files.
+
+### 2. Similarity calculation
+
+The system computes cosine similarity between the image and text embeddings of candidate items.
+
+The matching score combines these similarity values using a category-specific weighting factor:
+
+\[
+S = \alpha S_{\text{image}} + (1-\alpha)S_{\text{text}}
+\]
+
+Additional boosts are applied when items share a category or have matching location information. The final score is capped at 1.0.
+
+### 3. Feedback-aware weighting
+
+Users can mark suggested matches as helpful or not helpful.
+
+The system uses accepted match records to calculate category-specific image and text weights through `get_learned_alpha()`. When fewer than 10 accepted matches are available for a category, it uses an equal weighting of 0.5.
+
+This is a feedback-informed heuristic, not a separately trained ranking model.
+
+### 4. Dataset generation
+
+Staff members can export reviewed match records as CSV files. The exported data includes similarity scores, matching features, and feedback labels, providing a starting point for future ranking-model experiments.
+
+Reviewed match scores are preserved during subsequent matching updates, while pending matches can be updated.
+
+## Data Models
+
+| Model | Responsibility |
+|---|---|
+| `Profile` | Extends Django's user model with additional profile information and a trust score. |
+| `Category` | Stores item categories. |
+| `Item` | Stores lost and found listings, including metadata and embeddings. |
+| `Claim` | Manages item claims and their approval or rejection lifecycle. |
+| `ItemMatch` | Stores candidate matches, similarity scores, matching features, and user feedback. |
+| `Notification` | Stores in-app notifications. |
+
+## Getting Started
+
+### Prerequisites
+
+- Python 3.10
+- PostgreSQL
+- Git
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/Askeleid/LostnFound.git
+cd LostnFound
+```
+
+### 2. Create a virtual environment
+
+**Windows (PowerShell):**
+
+```powershell
+python -m venv venv
+.\venv\Scripts\Activate.ps1
+```
+
+**Linux/macOS:**
+
+```bash
+python -m venv venv
+source venv/bin/activate
+```
+
+### 3. Install dependencies
+
+```bash
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+```
+
+### 4. Configure environment variables
+
+Create a `.env` file in the project root:
+
+```env
+SECRET_KEY=your-generated-django-secret-key
+DEBUG=True
+ALLOWED_HOSTS=localhost,127.0.0.1
+
+DB_NAME=lostfound_db
+DB_USER=postgres
+DB_PASSWORD=your-postgresql-password
+DB_HOST=127.0.0.1
+DB_PORT=5432
+```
+
+Generate a Django secret key with:
+
+```bash
+python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
+```
+
+Create the PostgreSQL database specified in your environment configuration before running migrations.
+
+**Important:** Never commit your `.env` file or expose your secret key and database credentials.
+
+### 5. Apply database migrations
+
+```bash
+python manage.py migrate
+```
+
+### 6. Create an administrator account
+
+```bash
+python manage.py createsuperuser
+```
+
+### 7. Start the development server
+
+```bash
+python manage.py runserver
+```
+
+Open `http://127.0.0.1:8000/` in your browser.
+
+## Project Structure
+
+```text
+LostnFound/
+├── core/
+│   ├── migrations/
+│   ├── templates/
+│   ├── utils/
+│   │   ├── embeddings.py
+│   │   └── matching.py
+│   ├── models.py
+│   ├── forms.py
+│   ├── views.py
+│   └── urls.py
+├── lostfound/
+│   ├── settings.py
+│   ├── urls.py
+│   └── wsgi.py
+├── models/
+│   ├── efficientnet_b0.pth
+│   └── all-MiniLM-L6-v2/
+├── manage.py
+├── requirements.txt
+└── README.md
+```
+
+## Current Limitations and Future Work
+
+The current matching system uses embedding similarity and feedback-informed heuristic weighting. Several areas remain open for further development:
+
+- Fine-tuning a dedicated ranking model using reviewed match data.
+- Developing a more comprehensive trust and moderation system.
+- Improving location matching through semantic representations.
+- Evaluating matching performance across different item categories and data conditions.
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
